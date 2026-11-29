@@ -523,17 +523,17 @@ body.dv-locked .app{visibility:hidden!important;pointer-events:none!important}
  <div class="panel-head" style="align-items:flex-start"><div><h3>📷 Điểm danh bằng nhận diện khuôn mặt</h3><p style="margin-top:4px;color:#52645a">Xử lý trên trình duyệt · Không lưu ảnh camera · Có thể điểm danh thủ công khi cần</p></div><span class="tag green" id="dvFaceStatus">Chưa mở camera</span></div>
  <div id="dvFaceAdminTools" style="display:none">
   <div class="form-grid" style="align-items:end">
-   <div class="field"><label for="dvFaceStudent">Chọn võ sinh đăng ký / cập nhật khuôn mặt</label><select id="dvFaceStudent"><option value="">Chọn võ sinh</option></select></div>
+   <div class="field"><label for="dvFaceStudent">Chọn học sinh cần đăng ký hoặc thay đổi khuôn mặt</label><select id="dvFaceStudent"><option value="">Chọn võ sinh</option></select></div>
    <div class="field"><label style="display:flex;gap:8px;align-items:flex-start;font-weight:600"><input id="dvFaceConsent" type="checkbox" style="width:auto;margin-top:3px"> Đã có sự đồng ý của phụ huynh / người giám hộ và võ sinh (nếu phù hợp)</label></div>
   </div>
-  <div class="actions" style="margin-top:10px"><button class="btn primary" type="button" onclick="dvFaceStart('enroll')">Mở camera và đăng ký khuôn mặt</button><button class="btn danger" type="button" onclick="dvFaceDisable()">Ngừng sử dụng mẫu khuôn mặt</button></div>
-  <p class="coach-guide" style="margin-top:8px">Chỉ Admin đã đăng nhập Supabase Auth mới được lưu hoặc ngừng mẫu khuôn mặt. Có thể bỏ qua nhận diện và tiếp tục điểm danh thủ công.</p>
+  <div class="actions" style="margin-top:10px"><button class="btn primary" type="button" onclick="dvFaceStart('enroll')">📷 Đăng ký / THAY ĐỔI khuôn mặt</button><button class="btn danger" type="button" onclick="dvFaceDisable()">Ngừng sử dụng mẫu khuôn mặt</button></div>
+  <p class="coach-guide" style="margin-top:8px">Chỉ Admin đã đăng nhập Supabase Auth mới được lưu hoặc ngừng mẫu khuôn mặt. Nếu học sinh đã có mẫu, đăng ký lại sẽ tự động THAY THẾ mẫu cũ bằng khuôn mặt mới theo đúng mã học sinh; không tạo học sinh mới và không làm mất lịch sử điểm danh. Cần xác nhận sự đồng ý trước khi lưu. Có thể bỏ qua nhận diện và tiếp tục điểm danh thủ công.</p>
  </div>
  <div id="dvFaceCoachTools" style="display:none"><div class="actions"><button class="btn primary" type="button" onclick="dvFaceStart('scan')">Bắt đầu quét khuôn mặt</button><button class="btn" type="button" onclick="dvFaceStop()">Tắt camera</button></div><p style="margin:8px 0 0;color:#52645a">Quét từng võ sinh một. Nếu không nhận diện được hoặc không chắc chắn, hãy dùng danh sách điểm danh thủ công bên dưới.</p></div>
  <div id="dvFaceCameraBox" style="display:none;margin-top:14px">
   <video id="dvFaceVideo" autoplay muted playsinline style="display:block;width:100%;max-width:460px;max-height:340px;object-fit:cover;background:#111;border-radius:12px"></video>
   <p id="dvFacePrompt" role="status" aria-live="polite" style="font-weight:700;margin:10px 0">Đang chuẩn bị camera…</p>
-  <div class="actions"><button class="btn" type="button" onclick="dvFaceStop()">Đóng camera</button></div>
+  <div class="actions"><button class="btn" type="button" onclick="dvFaceSwitchCamera()">↻ Đổi camera trước / sau</button><button class="btn" type="button" onclick="dvFaceStop()">Đóng camera</button></div>
  </div>
  <p id="dvFaceNotice" role="status" aria-live="polite" style="margin:10px 0 0;font-weight:700"></p>
 </div>
@@ -2186,7 +2186,7 @@ const top=document.querySelector('.top-actions');if(top&&!document.getElementByI
 (function(){
  'use strict';
  const MODEL_URL='https://cdn.jsdelivr.net/gh/justadudewhohacks/face-api.js@0.22.2/weights';
- let modelsReady=false,modelsLoading=null,stream=null,mode='',busy=false;
+ let modelsReady=false,modelsLoading=null,stream=null,mode='',busy=false,cameraFacing='environment',cameraSwitching=false;
  const $f=id=>document.getElementById(id);
  function msg(text,ok=false){const n=$f('dvFaceNotice');if(n)n.textContent=text||'';const st=$f('dvFaceStatus');if(st){st.textContent=ok?'Sẵn sàng':'Đang xử lý';st.className='tag '+(ok?'green':'gold')}}
  function setPrompt(t){const p=$f('dvFacePrompt');if(p)p.textContent=t}
@@ -2206,15 +2206,32 @@ const top=document.querySelector('.top-actions');if(top&&!document.getElementByI
    await Promise.all([faceapi.nets.tinyFaceDetector.loadFromUri(MODEL_URL),faceapi.nets.faceLandmark68Net.loadFromUri(MODEL_URL),faceapi.nets.faceRecognitionNet.loadFromUri(MODEL_URL)]);modelsReady=true;
   })();try{await modelsLoading}finally{modelsLoading=null}
  }
- async function startCamera(){
-  if(stream){stream.getTracks().forEach(t=>t.stop());stream=null;}
+ async function openCamera(facing){
   if(!navigator.mediaDevices?.getUserMedia)throw Error('Trình duyệt không hỗ trợ camera hoặc trang chưa chạy bằng HTTPS.');
-  stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:{ideal:640},height:{ideal:480}},audio:false});
+  const constraints={audio:false,video:{facingMode:{ideal:facing},width:{ideal:1280},height:{ideal:720}}};
+  let next;
+  try{next=await navigator.mediaDevices.getUserMedia(constraints)}catch(err){
+   // Một số điện thoại không xử lý facingMode; thử chọn thiết bị camera cụ thể.
+   const devices=await navigator.mediaDevices.enumerateDevices().catch(()=>[]),cams=devices.filter(d=>d.kind==='videoinput');
+   if(!cams.length)throw err;
+   const pick=facing==='environment'?(cams[cams.length-1]):cams[0];
+   next=await navigator.mediaDevices.getUserMedia({audio:false,video:{deviceId:{exact:pick.deviceId},width:{ideal:1280},height:{ideal:720}}});
+  }
+  if(stream)stream.getTracks().forEach(t=>t.stop());stream=next;cameraFacing=facing;
   const v=$f('dvFaceVideo');v.srcObject=stream;await v.play();$f('dvFaceCameraBox').style.display='';
+  const track=stream.getVideoTracks()[0],settings=track?.getSettings?.()||{};
+  setPrompt('Đang dùng camera '+(facing==='environment'?'sau':'trước')+(settings.width?' · '+settings.width+'×'+settings.height:''));
+ }
+ async function startCamera(){await openCamera(cameraFacing);}
+ async function switchCamera(){
+  if(cameraSwitching||!stream)return;cameraSwitching=true;
+  try{const target=cameraFacing==='environment'?'user':'environment';await openCamera(target);msg('Đã chuyển sang camera '+(target==='environment'?'sau':'trước')+'.',true);}
+  catch(e){msg('Không chuyển được camera: '+(e.message||'Thiết bị không hỗ trợ')+'. Vẫn giữ camera hiện tại.');}
+  finally{cameraSwitching=false;}
  }
  function stop(){if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}const v=$f('dvFaceVideo');if(v){v.pause();v.srcObject=null}$f('dvFaceCameraBox').style.display='none';busy=false;mode='';const st=$f('dvFaceStatus');if(st){st.textContent='Đã tắt camera';st.className='tag'} }
  function eyeRatio(eye){const d=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);if(!eye||eye.length<6)return 1;return (d(eye[1],eye[5])+d(eye[2],eye[4]))/(2*d(eye[0],eye[3]));}
- async function detect(){const v=$f('dvFaceVideo');const opts=new faceapi.TinyFaceDetectorOptions({inputSize:320,scoreThreshold:0.55});return faceapi.detectSingleFace(v,opts).withFaceLandmarks().withFaceDescriptor()}
+ async function detect(){const v=$f('dvFaceVideo');if(!v||v.readyState<2)return null;const opts=new faceapi.TinyFaceDetectorOptions({inputSize:416,scoreThreshold:0.42});return faceapi.detectSingleFace(v,opts).withFaceLandmarks().withFaceDescriptor()}
  async function captureAfterChallenge(){
   const challenge=Math.random()<0.5?'blink':'turn';
   setPrompt(challenge==='blink'?'Xác thực: hãy chớp mắt một lần rồi mở mắt bình thường.':'Xác thực: hãy quay đầu nhẹ sang trái hoặc phải rồi nhìn thẳng lại.');
@@ -2222,7 +2239,7 @@ const top=document.querySelector('.top-actions');if(top&&!document.getElementByI
   while(Date.now()<deadline&&!passed){const r=await detect();if(r){const lm=r.landmarks,le=lm.getLeftEye(),re=lm.getRightEye(),nose=lm.getNose()[3]||lm.getNose()[0];
     if(challenge==='blink'){const ear=(eyeRatio(le)+eyeRatio(re))/2;if(ear<0.19)blinkClosed=true;if(blinkClosed&&ear>0.23)passed=true}
     else {const eyeMid=(le[0].x+le[3].x+re[0].x+re[3].x)/4,eyeWidth=Math.abs(re[3].x-le[0].x);if(eyeWidth>0&&Math.abs(nose.x-eyeMid)/eyeWidth>0.13)turnSeen=true;if(turnSeen&&Math.abs(nose.x-eyeMid)/eyeWidth<0.08)passed=true}
-   }await new Promise(r=>setTimeout(r,250));}
+   }await new Promise(r=>setTimeout(r,170));}
   if(!passed)throw Error('Chưa xác thực được thao tác sống. Vui lòng thử lại hoặc điểm danh thủ công.');
   setPrompt('Đã xác thực thao tác. Đang lấy mẫu khuôn mặt…');
   const ds=[];for(let i=0;i<3;i++){const r=await detect();if(!r)throw Error('Không giữ được khuôn mặt trong khung hình. Vui lòng thử lại.');ds.push(Array.from(r.descriptor));await new Promise(r=>setTimeout(r,180));}
@@ -2236,7 +2253,7 @@ const top=document.querySelector('.top-actions');if(top&&!document.getElementByI
    if(which==='enroll'){
     const studentId=$f('dvFaceStudent').value;
     await sbFetch('/rest/v1/rpc/dv_admin_save_face_template',{method:'POST',body:JSON.stringify({p_student_id:studentId,p_descriptor:descriptor,p_consent:true})});
-    msg('Đã đăng ký mẫu khuôn mặt trên máy chủ cho mã '+studentId+'.',true);setPrompt('Đã đăng ký thành công.');
+    msg('Đã lưu khuôn mặt mới cho mã '+studentId+'. Nếu đã có mẫu cũ, mẫu cũ đã được thay thế.',true);setPrompt('Đã cập nhật khuôn mặt thành công. HLV có thể dùng khuôn mặt mới để điểm danh.');
    }else{
     const cid=selectedClass(),date=selectedDate();if(!cid||!date)throw Error('Chưa xác định được lớp hoặc ngày tập.');
     const result=await sbFetch('/rest/v1/rpc/coach_face_attend',{method:'POST',body:JSON.stringify({p_class_id:cid,p_class_pin:String(activeCoachClassPin||''),p_session_date:date,p_descriptor:descriptor})});
@@ -2254,7 +2271,7 @@ const top=document.querySelector('.top-actions');if(top&&!document.getElementByI
   finally{busy=false;}
  }
  async function disableTemplate(){try{if(role!=='admin'||!sbSession?.access_token)throw Error('Chỉ Admin đã đăng nhập Supabase Auth mới được thực hiện.');const id=$f('dvFaceStudent').value;if(!id)throw Error('Chọn võ sinh cần ngừng sử dụng mẫu.');if(!confirm('Ngừng sử dụng và xóa mẫu khuôn mặt đã lưu của võ sinh này?'))return;await sbFetch('/rest/v1/rpc/dv_admin_disable_face_template',{method:'POST',body:JSON.stringify({p_student_id:id})});msg('Đã ngừng sử dụng và xóa mẫu khuôn mặt của '+id+'.',true);}catch(e){msg(e.message||String(e));}}
- window.dvFaceStart=start;window.dvFaceStop=stop;window.dvFaceDisable=disableTemplate;window.dvFaceRenderTools=renderTools;
+ window.dvFaceStart=start;window.dvFaceStop=stop;window.dvFaceSwitchCamera=switchCamera;window.dvFaceDisable=disableTemplate;window.dvFaceRenderTools=renderTools;
  document.addEventListener('DOMContentLoaded',renderTools);
  const oldRender=renderAttendance;if(typeof oldRender==='function')renderAttendance=function(){oldRender();renderTools()};
  const oldRole=window.handleRoleSelect;
