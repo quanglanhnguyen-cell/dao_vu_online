@@ -2217,9 +2217,7 @@ nav [data-nav="staff-login"] .dv-nav-icon{
   <p style="font-size:13px;color:#607469;margin:0 0 12px">Bài viết được lưu trên máy chủ Supabase. Khách truy cập chỉ xem; Admin đăng nhập mới được đăng hoặc xóa bài. Khi xóa sẽ có bước xác nhận.</p>
   <label for="articleCourse">Môn học</label>
   <select id="articleCourse" style="width:100%;padding:11px;border:1px solid #d6e2d9;border-radius:9px;margin:5px 0 12px">
-    <option value="karate">Karate</option><option value="football">Bóng đá</option>
-    <option value="swimming">Bơi lội</option><option value="basketball">Bóng rổ</option><option value="finger">Toán Finger Math</option>
-    <option value="balance">Xe thăng bằng</option>
+    <option value="">Đang tải danh sách môn học…</option>
   </select>
   <label for="articleKind">Loại nội dung</label>
   <select id="articleKind" style="width:100%;padding:11px;border:1px solid #d6e2d9;border-radius:9px;margin:5px 0 12px">
@@ -2227,11 +2225,15 @@ nav [data-nav="staff-login"] .dv-nav-icon{
   </select>
   <label for="articleTitle">Tiêu đề bài viết</label>
   <input id="articleTitle" type="text" placeholder="Nhập tiêu đề bài viết" style="width:100%;padding:11px;border:1px solid #d6e2d9;border-radius:9px;margin:5px 0 12px">
-  <label for="articleBody">Nội dung bài viết</label>
-  <textarea id="articleBody" rows="5" placeholder="Nhập nội dung bài viết..." style="width:100%;padding:11px;border:1px solid #d6e2d9;border-radius:9px;margin:5px 0 12px"></textarea>
-  <label for="articleImages">Hình ảnh đính kèm (tối đa 3 ảnh)</label>
-  <input id="articleImages" type="file" accept="image/*" multiple style="width:100%;padding:10px;border:1px solid #d6e2d9;border-radius:9px;margin:5px 0 12px">
-  <small style="display:block;color:#718276;margin:-5px 0 12px">Hình ảnh được nén trước khi lưu.</small>
+  <label for="articleEditor">Nội dung bài viết</label>
+  <div style="display:flex;gap:8px;flex-wrap:wrap;margin:5px 0 8px">
+   <button class="btn outline" type="button" id="dvInsertArticleImage" style="padding:8px 12px">＋ Chèn hình tại vị trí con trỏ</button>
+   <small style="align-self:center;color:#718276">Đặt con trỏ vào đoạn cần chèn ảnh rồi chọn nút này.</small>
+  </div>
+  <div id="articleEditor" contenteditable="true" role="textbox" aria-multiline="true" data-placeholder="Nhập nội dung bài viết tại đây..." style="min-height:190px;width:100%;padding:12px;border:1px solid #d6e2d9;border-radius:9px;margin:5px 0 12px;background:#fff;line-height:1.65;overflow-wrap:anywhere"></div>
+  <textarea id="articleBody" rows="5" aria-hidden="true" tabindex="-1" style="display:none"></textarea>
+  <input id="articleInlineImages" type="file" accept="image/*" multiple style="display:none">
+  <small style="display:block;color:#718276;margin:-5px 0 12px">Có thể chèn nhiều hình ở nhiều vị trí khác nhau trong bài. Hình sẽ hiển thị xen kẽ nội dung.</small>
   <button class="btn primary" type="button" onclick="addCourseArticle()">＋ Đăng nội dung</button>
   <div id="articleAdminList" style="margin-top:16px"></div>
 </div>
@@ -2633,7 +2635,7 @@ render();
 getArticleSession().then(()=>loadArticlesFromCloud());
 let daoVuWebsiteRefreshBusy=false;
 async function daoVuRefreshWebsiteCloud(){if(daoVuWebsiteRefreshBusy||document.hidden)return;daoVuWebsiteRefreshBusy=true;try{await loadArticlesFromCloud()}finally{daoVuWebsiteRefreshBusy=false}}
-setInterval(daoVuRefreshWebsiteCloud,15000);
+setInterval(daoVuRefreshWebsiteCloud,60000);
 window.addEventListener("focus",daoVuRefreshWebsiteCloud);
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)daoVuRefreshWebsiteCloud()});
 </script>
@@ -2656,7 +2658,7 @@ function daoVuVietQrUrl(bank,amount,memo){if(!bank)return '';return 'https://img
 function daoVuRenderParentTuition(data,st){const now=new Date(),through=now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0'),active=st.status==='Đang học',start=String(st.joined||through).slice(0,7),months=active?daoVuMonthRange(start,through):[],ledger=months.map(m=>daoVuLedger(data,st,m,through)),unpaid=ledger.filter(x=>x.due>0),total=unpaid.reduce((a,x)=>a+x.due,0),current=ledger.find(x=>x.month===through)||daoVuLedger(data,st,through,through),payments=(Array.isArray(data.payments)?data.payments:Array.isArray(st.payments)?st.payments:[]).filter(p=>String(p.studentId??p.student_id??p.studentCode??p.student_code??'')===String(st.id)).sort((a,b)=>String(b.date||b.createdAt||b.created_at||'').localeCompare(String(a.date||a.createdAt||a.created_at||''))),payRows=payments.length?`<div style="overflow:auto"><table class="lookup-table"><thead><tr><th>Kỳ thu</th><th>Ngày</th><th>Số tiền</th><th>Nộp thừa</th><th>Trạng thái</th><th>Ghi chú</th></tr></thead><tbody>${payments.map(p=>`<tr><td>${daoVuEsc(p.month||daoVuPaymentMonth(p)||'—')}</td><td>${daoVuDate(p.date||p.createdAt||p.created_at)}</td><td>${(Number(p.amount??p.paidAmount??p.paid_amount)||0).toLocaleString('vi-VN')} đ</td><td>${(Number(p.overpayment)||0).toLocaleString('vi-VN')} đ</td><td>${daoVuEsc(p.status||'Đã xác nhận')}</td><td>${daoVuEsc(p.note||p.method||p.description||'')}</td></tr>`).join('')}</tbody></table></div>`:'<p class="lookup-empty">Chưa có giao dịch học phí.</p>',cls=(data.classes||[]).find(c=>String(c.id)===String(st.classId)),bank=daoVuQrBank(cls,data.settings||{}),memo=unpaid.map(x=>st.id+'.'+x.month.slice(5,7)+'.'+x.month.slice(0,4)).join(','),qr=total>0&&active?daoVuVietQrUrl(bank,total,memo):'';const monthRows=ledger.length?`<div style="overflow:auto"><table class="lookup-table"><thead><tr><th>Tháng</th><th>Phải đóng</th><th>Đã nộp</th><th>Còn thiếu</th><th>Trạng thái</th></tr></thead><tbody>${ledger.map(x=>`<tr><td>${daoVuEsc(daoVuMonthLabel(x.month))}</td><td>${x.fee.toLocaleString('vi-VN')} đ</td><td>${x.paid.toLocaleString('vi-VN')} đ</td><td>${x.due.toLocaleString('vi-VN')} đ</td><td>${daoVuEsc(x.status)}</td></tr>`).join('')}</tbody></table></div>`:'<p class="lookup-empty">Chưa có kỳ học phí trong thời gian ghi nhận.</p>';const panel=document.getElementById('daoVuTuitionPanel');if(panel)panel.innerHTML=`<h3>Học phí & thanh toán</h3><div class="lookup-grid"><div class="lookup-field">Học phí tháng ${daoVuEsc(through)}<b>${current.fee.toLocaleString('vi-VN')} đ</b></div><div class="lookup-field">Đã nộp trong tháng<b>${current.paid.toLocaleString('vi-VN')} đ</b></div><div class="lookup-field">Tổng nợ cộng dồn<b style="color:${total>0?'#b4232b':'#16803c'}">${total.toLocaleString('vi-VN')} đ</b></div><div class="lookup-field">Các tháng còn thiếu<b>${unpaid.length?daoVuEsc(unpaid.map(x=>daoVuMonthLabel(x.month)).join(', ')):'Không còn tháng nợ'}</b></div></div>${monthRows}<h3 style="margin-top:18px">Lịch sử giao dịch</h3>${payRows}${total>0&&active?`<div style="margin-top:16px;padding:16px;border:1px solid #e5d4dc;border-radius:12px;background:#fff8fb;text-align:center"><h3 style="color:#a52830">QR THANH TOÁN HỌC PHÍ</h3><p><b>Các tháng cần thanh toán:</b> ${daoVuEsc(unpaid.map(x=>daoVuMonthLabel(x.month)).join(', '))}</p><p><b>Tổng tiền:</b> <strong style="font-size:24px;color:#b4232b">${total.toLocaleString('vi-VN')} đ</strong></p>${qr?`<p><b>Tài khoản nhận:</b> ${daoVuEsc(bank.receiver)} · ${daoVuEsc(bank.bankName)} · ${daoVuEsc(bank.account)}<br><b>Chủ tài khoản:</b> ${daoVuEsc(bank.accountName)}</p><img src="${qr}" alt="QR thanh toán học phí Đạo Vũ" style="display:block;width:min(100%,280px);height:auto;margin:10px auto;background:#fff;border:1px solid #ddd;border-radius:8px" loading="lazy"><p class="lookup-empty">Nội dung chuyển khoản: <b>${daoVuEsc(memo)}</b></p>`:'<p style="color:#a52830">Chưa cấu hình tài khoản nhận học phí. Vui lòng liên hệ Trung tâm.</p>'}</div>`:''}<p class="lookup-empty" aria-live="polite">Dữ liệu học phí được kiểm tra lại khi phụ huynh tra cứu.</p>`}
 function daoVuParentBuildResult(data,st){const classes=Array.isArray(data.classes)?data.classes:[],cls=classes.find(x=>String(x.id)===String(st.classId)),attendance=data.attendance&&typeof data.attendance==='object'?data.attendance:{},attRows=Object.entries(attendance).map(([k,v])=>({key:k,status:v?.[st.id]})).filter(x=>x.status).sort((a,b)=>b.key.localeCompare(a.key)),attHtml=attRows.length?`<div style="overflow:auto"><table class="lookup-table"><thead><tr><th>Ngày / buổi</th><th>Kết quả</th></tr></thead><tbody>${attRows.map(x=>`<tr><td>${daoVuEsc(x.key.replace('_',' · '))}</td><td>${daoVuEsc(x.status)}</td></tr>`).join('')}</tbody></table></div>`:'<p class="lookup-empty">Chưa có dữ liệu điểm danh được cập nhật.</p>',grades=(Array.isArray(data.grades)?data.grades:[]).filter(x=>String(x.studentId??x.student_id)===String(st.id)).sort((a,b)=>String(b.date).localeCompare(String(a.date))),gradesHtml=grades.length?`<div style="overflow:auto"><table class="lookup-table"><thead><tr><th>Ngày</th><th>Nội dung</th><th>Điểm</th><th>Nhận xét</th></tr></thead><tbody>${grades.map(g=>`<tr><td>${daoVuDate(g.date)}</td><td>${daoVuEsc(g.subject||'')}</td><td>${daoVuEsc(g.score??'—')} / ${daoVuEsc(g.maxScore??'—')}</td><td>${daoVuEsc(g.comment||'')}</td></tr>`).join('')}</tbody></table></div>`:'<p class="lookup-empty">Chưa có kết quả kiểm tra được cập nhật.</p>',sheets=(Array.isArray(data.examSheets)?data.examSheets:[]).map(sh=>({...sh,rows:(sh.rows||[]).filter(r=>String(r.studentId??r.student_id)===String(st.id))})).filter(sh=>sh.rows.length),examHtml=sheets.length?`<div style="overflow:auto"><table class="lookup-table"><thead><tr><th>Đợt thi</th><th>Ngày thi</th><th>Cấp đai</th><th>Tổng điểm</th><th>Kết quả</th></tr></thead><tbody>${sheets.flatMap(sh=>sh.rows.map(r=>`<tr><td>${daoVuEsc(sh.title||'')}</td><td>${daoVuDate(sh.date)}</td><td>${daoVuEsc(r.beltAtExam||st.belt||'—')}</td><td>${['kata','kumite','kihon','fitness','breaking'].reduce((n,k)=>n+(Number(r[k])||0),0)} / 50</td><td>${daoVuEsc(r.result||'Chưa xét')}</td></tr>`)).join('')}</tbody></table></div>`:'<p class="lookup-empty">Chưa có kết quả thi đai được cập nhật.</p>',notices=(Array.isArray(data.notices)?data.notices:[]).filter(n=>!n.studentId||String(n.studentId)===String(st.id)).filter(n=>String(n.audience||'').toLocaleLowerCase('vi')!=='chỉ huấn luyện viên').sort((a,b)=>String(b.createdAt||b.date).localeCompare(String(a.createdAt||a.date))),noticeHtml=notices.length?notices.map(n=>{const fundClassName=cls?.name||st.className||'Lớp của võ sinh',fundYear=n.fundYear||String(n.date||'').slice(0,4)||new Date().getFullYear(),fundTitle=n.classFundNotice===true?`${fundClassName} – Thông báo quỹ lớp năm ${fundYear}`:(n.title||'Thông báo'),fundBody=n.classFundNotice===true?`${fundClassName} thông báo thu quỹ lớp năm ${fundYear}. Phụ huynh vui lòng đóng trước ${n.dueDate||'thời hạn được thông báo'}. Sau khi chuyển khoản, vui lòng chờ HLV xác nhận.`:(n.body||'');return `<article style="padding:10px 0;border-bottom:1px solid #e6ece7"><b>${daoVuEsc(fundTitle)}</b><div class="lookup-empty">${daoVuDate(n.date)} · ${daoVuEsc(n.audience||'Thông báo chung')}</div><p style="white-space:pre-wrap;margin:6px 0">${daoVuEsc(fundBody)}</p>${n.classFundNotice===true?`<p><b>Quỹ lớp năm ${daoVuEsc(fundYear)}:</b> ${(Number(n.fundAmount)||0).toLocaleString('vi-VN')} đ · Hạn đóng: ${daoVuEsc(n.dueDate||'—')}</p>${n.qrUrl?`<p><b>Tài khoản nhận:</b> ${daoVuEsc(n.bankName||'')} · ${daoVuEsc(n.bankAccount||'')} · ${daoVuEsc(n.bankAccountName||'')}</p><img src="${daoVuEsc(n.qrUrl)}" alt="QR quỹ lớp" style="display:block;width:min(100%,250px);margin:8px auto" loading="lazy">`:''}`:''}</article>`}).join(''):'<p class="lookup-empty">Hiện chưa có thông báo.</p>',details=[['Mã võ sinh',st.id],['Họ và tên',st.name],['Ngày sinh',st.dob||st.birthYear],['Lớp',cls?.name||st.className||st.classId],['Lịch tập',cls?.schedule],['Cấp đai hiện tại',st.belt],['Tình trạng',st.status],['Ngày nhập học',st.joined],['Địa chỉ',st.address],['Điện thoại võ sinh',st.phone],['Phụ huynh',st.parent],['Quan hệ',st.parentRelation],['Số điện thoại phụ huynh',st.parentPhone],['Nơi sinh',st.birthPlace],['Chiều cao',st.height?st.height+' cm':''],['Hạng cân',st.weightClass]];const measurements=(st.monthlyMeasurements||[]).slice().sort((a,b)=>String(b.month).localeCompare(String(a.month))),reviews=(st.monthlyReviews||[]).slice().sort((a,b)=>String(b.month).localeCompare(String(a.month)));return `<div class="lookup-person"><h3>Thông tin võ sinh</h3><div class="lookup-grid">${details.filter(x=>x[1]!==undefined&&x[1]!==null&&x[1]!=='').map(x=>`<div class="lookup-field">${daoVuEsc(x[0])}<b>${daoVuEsc(x[1])}</b></div>`).join('')}</div></div><section class="lookup-panel" id="daoVuTuitionPanel"><h3>Học phí & thanh toán</h3><p class="lookup-empty">Đang tổng hợp học phí…</p></section>${daoVuPanel('Lịch sử chuyên cần',attHtml)}${daoVuPanel('Kết quả học tập',gradesHtml)}${daoVuPanel('Kết quả thi đai',examHtml)}${daoVuPanel('Kết quả học tập & nhận xét huấn luyện viên',`<p><b>Kết quả học tập:</b></p><p style="white-space:pre-wrap">${daoVuEsc(st.learningResult||'Chưa có cập nhật.')}</p><p><b>Nhận xét huấn luyện viên:</b></p><p style="white-space:pre-wrap">${daoVuEsc(st.coachNote||'Chưa có nhận xét.')}</p><h4>Nhận xét định kỳ hàng tháng</h4>${reviews.length?reviews.map(r=>`<article style="padding:9px 0;border-top:1px solid #e6ece7"><b>${daoVuEsc(r.month)}</b><p style="white-space:pre-wrap">${daoVuEsc(r.text||'')}</p><small>${daoVuEsc(r.coach||'Huấn luyện viên')} · ${daoVuEsc(r.updatedAt||'')}</small></article>`).join(''):'<p class="lookup-empty">Chưa có nhận xét định kỳ.</p>'}<h4>Lịch sử cập nhật thể trạng</h4>${measurements.length?measurements.map(m=>`<p>${daoVuEsc(m.month)} — Đai: ${daoVuEsc(m.belt||'—')}; Hạng cân: ${daoVuEsc(m.weightClass||'—')}; Chiều cao: ${m.height?daoVuEsc(m.height)+' cm':'—'}</p>`).join(''):'<p class="lookup-empty">Chưa có lịch sử cập nhật thể trạng.</p>'}`)}${daoVuPanel('Thông báo từ Trung tâm',noticeHtml)}${(Array.isArray(data.achievements)?data.achievements:[]).filter(a=>!a.studentId||String(a.studentId)===String(st.id)).length?daoVuPanel('Thành tích & hình ảnh',(data.achievements||[]).filter(a=>!a.studentId||String(a.studentId)===String(st.id)).map(a=>`<article style="padding:10px 0;border-bottom:1px solid #e6ece7"><b>${daoVuEsc(a.title||'Thành tích')}</b><p>${daoVuEsc(a.type||'')} · ${daoVuDate(a.date)}</p><p>${daoVuEsc(a.note||'')}</p>${(a.images||[]).map(src=>`<img src="${daoVuEsc(src)}" alt="${daoVuEsc(a.title||'Thành tích')}" style="width:min(100%,240px);margin:5px;border-radius:8px" loading="lazy">`).join('')}</article>`).join('')):''}`}
 async function daoVuRefreshParentTuition(){if(!daoVuParentLookupCredentials||daoVuParentTuitionBusy||document.hidden)return;daoVuParentTuitionBusy=true;try{const c=daoVuParentLookupCredentials,response=await fetch(DAO_VU_PARENT_SUPABASE.url+'/rest/v1/rpc/parent_lookup_student',{method:'POST',headers:{apikey:DAO_VU_PARENT_SUPABASE.key,Authorization:'Bearer '+DAO_VU_PARENT_SUPABASE.key,'Content-Type':'application/json'},body:JSON.stringify({p_student_code:c.code,p_parent_phone:c.phone})});if(!response.ok)throw new Error('HTTP '+response.status);const data=await response.json();if(data&&Array.isArray(data.students)&&data.students.length===1){const st=data.students[0];daoVuRenderParentTuition(data,st);}}catch(err){console.warn('Không thể làm mới học phí:',err)}finally{daoVuParentTuitionBusy=false}}
-function daoVuStartParentTuitionSync(code,phone){daoVuParentLookupCredentials={code,phone};if(daoVuParentTuitionTimer)clearInterval(daoVuParentTuitionTimer);daoVuParentTuitionTimer=setInterval(daoVuRefreshParentTuition,90000)}
+function daoVuStartParentTuitionSync(code,phone){daoVuParentLookupCredentials={code,phone};if(daoVuParentTuitionTimer)clearInterval(daoVuParentTuitionTimer);daoVuParentTuitionTimer=setInterval(daoVuRefreshParentTuition,180000)}
 async function daoVuParentLookup(event){if(event)event.preventDefault();const code=document.getElementById('daoVuStudentCode').value.trim().toLowerCase(),phone=document.getElementById('daoVuParentPhone').value.replace(/\D/g,''),msg=document.getElementById('daoVuLookupMessage'),out=document.getElementById('daoVuLookupResult'),btn=document.getElementById('daoVuLookupButton');out.innerHTML='';msg.className='lookup-message info';if(!code||!phone){msg.textContent='Vui lòng nhập đầy đủ mã võ sinh và số điện thoại phụ huynh.';return false}btn.disabled=true;btn.textContent='ĐANG XÁC MINH…';msg.textContent='Đang xác minh thông tin với hồ sơ của Trung tâm…';try{const response=await fetch(DAO_VU_PARENT_SUPABASE.url+'/rest/v1/rpc/parent_lookup_student',{method:'POST',headers:{apikey:DAO_VU_PARENT_SUPABASE.key,Authorization:'Bearer '+DAO_VU_PARENT_SUPABASE.key,'Content-Type':'application/json'},body:JSON.stringify({p_student_code:code,p_parent_phone:phone})}),raw=await response.text();let data=null;try{data=raw?JSON.parse(raw):null}catch{}if(!response.ok)throw new Error('HTTP '+response.status);if(!data||!Array.isArray(data.students)||data.students.length!==1){msg.className='lookup-message error';msg.textContent='Không xác minh được thông tin. Vui lòng kiểm tra lại mã võ sinh và số điện thoại đã đăng ký.';return false}const st=data.students[0];out.innerHTML=daoVuParentBuildResult(data,st);daoVuRenderParentTuition(data,st);msg.className='lookup-message ok';msg.textContent='Xác minh thành công. Dưới đây là hồ sơ, học phí, QR thanh toán và thông tin học tập của võ sinh.';daoVuStartParentTuitionSync(code,phone);daoVuMountParentMessenger(code,phone,st,(data.classes||[]).find(x=>String(x.id)===String(st.classId)));try{const rr=await fetch(DAO_VU_PARENT_SUPABASE.url+'/functions/v1/parent-exam-results',{method:'POST',headers:{apikey:DAO_VU_PARENT_SUPABASE.key,'Content-Type':'application/json'},body:JSON.stringify({student_code:code,parent_phone:phone})}),rd=await rr.json().catch(()=>({}));if(rr.ok&&Array.isArray(rd.results)&&rd.results.length){const rows=rd.results.map(x=>`<tr><td>${daoVuEsc(x.exam_key)}</td><td>${daoVuEsc(x.belt_level)}</td><td>${Number(x.average).toFixed(2)}</td><td><b>${x.result==='Đ'?'Đạt':'Không đạt'}</b></td><td>${daoVuDate(x.published_at?new Date(x.published_at).toLocaleDateString('vi-VN'):'')}</td></tr>`).join('');out.insertAdjacentHTML('beforeend',`<section class="lookup-panel"><h3>🏅 Kết quả khảo thí chính thức</h3><p>Chỉ hiển thị kết quả đã được Trung tâm xác nhận công bố.</p><div style="overflow:auto"><table class="lookup-table"><thead><tr><th>Kỳ thi</th><th>Cấp đai</th><th>Điểm TB</th><th>Kết quả</th><th>Ngày công bố</th></tr></thead><tbody>${rows}</tbody></table></div></section>`)}}catch(e){console.warn('Không tải được kết quả khảo thí chính thức',e)}}catch(err){msg.className='lookup-message error';msg.textContent='Hiện chưa thể kết nối cổng tra cứu. Vui lòng thử lại sau hoặc liên hệ Trung tâm.';console.error('Đạo Vũ parent lookup:',err)}finally{btn.disabled=false;btn.textContent='TRA CỨU THÔNG TIN'}return false}
 async function daoVuMsgApi(action,payload={}){const c=daoVuParentLookupCredentials;if(!c)throw Error('Vui lòng xác minh thông tin võ sinh.');const r=await fetch(DAO_VU_PARENT_SUPABASE.url+'/functions/v1/dv-messaging',{method:'POST',headers:{apikey:DAO_VU_PARENT_SUPABASE.key,'Content-Type':'application/json'},body:JSON.stringify({role:'parent',action,student_code:c.code,parent_phone:c.phone,...payload})});const d=await r.json().catch(()=>({}));if(!r.ok)throw Error(d.message||d.error||'Không thể kết nối hộp thư');return d}
 async function daoVuMountParentMessenger(code,phone,st,cls){const out=document.getElementById('daoVuLookupResult');if(!out)return;out.insertAdjacentHTML('beforeend',`<section class="lookup-panel" id="daoVuParentMessenger"><h3>💬 Trao đổi với Trung tâm / HLV</h3><p>Tin nhắn riêng cho võ sinh ${daoVuEsc(st.name)}. Phụ huynh có thể tiếp tục trao đổi trong cùng một hội thoại.</p><label>Gửi đến</label><select id="daoVuMsgTarget"><option value="admin">Trung tâm / Admin</option><option value="coach">HLV phụ trách lớp ${daoVuEsc(cls?.name||'')}</option></select><label style="display:block;margin-top:10px">Họ tên phụ huynh</label><input id="daoVuMsgParentName" value="${daoVuEsc(st.parent||'')}" placeholder="Họ tên phụ huynh"><label style="display:block;margin-top:10px">Nội dung</label><textarea id="daoVuMsgFirst" rows="3" placeholder="Nhập nội dung cần trao đổi"></textarea><button type="button" class="lookup-submit" style="margin-top:10px" onclick="daoVuMsgCreate()">Gửi tin nhắn</button><div id="daoVuMsgThreads" style="margin-top:14px">Đang tải hội thoại…</div></section>`);daoVuParentLookupCredentials={code,phone};try{await daoVuMsgLoadThreads()}catch(e){const h=document.getElementById('daoVuMsgThreads');if(h)h.textContent='Chưa tải được hộp thư: '+e.message}}
@@ -2716,6 +2718,16 @@ setInterval(()=>{if(!document.hidden)daoVuPublicBellRefresh(false)},20000);
  function allCourses(){
   const hidden=new Set(Array.isArray(data.hiddenCourseKeys)?data.hiddenCourseKeys:[]);
   return allCourseCatalog().filter(c=>!hidden.has(c.key));
+ }
+ // Đồng bộ danh sách môn học của biểu mẫu đăng bài với danh mục môn học đang quản lý.
+ function refreshArticleCourseOptions(preferredKey){
+  const sel=document.getElementById('articleCourse');if(!sel)return;
+  const previous=preferredKey||sel.value||active;
+  const catalog=allCourseCatalog();
+  catalog.forEach(c=>{if(c?.key&&!courseKeys.includes(c.key))courseKeys.push(c.key);if(c?.key)courseNames[c.key]=c.name||c.key});
+  sel.innerHTML=catalog.map(c=>'<option value="'+esc(c.key)+'">'+esc(c.name||c.key)+'</option>').join('');
+  if(catalog.some(c=>c.key===previous))sel.value=previous;
+  else if(catalog.length)sel.value=catalog[0].key;
  }
  function course(){return allCourses().find(c=>c.key===active)||null}
  function articles(){return (data.courseArticles&&data.courseArticles[active]||[]).filter(Boolean)}
@@ -3010,7 +3022,7 @@ setInterval(()=>{if(!document.hidden)daoVuPublicBellRefresh(false)},20000);
   const key='course-'+Date.now().toString(36);
   const c={key,name:name.trim(),icon,label:'CHƯƠNG TRÌNH ĐÀO TẠO',desc,age:'Theo độ tuổi phù hợp',mode:'Học theo lớp',coach:'HLV / Giáo viên chuyên môn',place:'Trung tâm Đạo Vũ',img:'https://images.unsplash.com/photo-1503676260728-1c00da094a0b?auto=format&fit=crop&w=1400&q=85'};
   data.customCourses=data.customCourses||[];data.customCourses.push(c);data.courseDetails=data.courseDetails||{};data.courseDetails[key]={name:c.name,desc:c.desc,icon:c.icon,age:c.age,mode:c.mode,coach:c.coach,place:c.place};data.courseArticles=data.courseArticles||{};data.courseArticles[key]=[];
-  try{await saveSiteConfig();if(!courseKeys.includes(key)){courseKeys.push(key);courseNames[key]=c.name}selectCourse(key);alert('Đã tạo môn học mới. Bạn có thể đăng bài, thông báo và sự kiện riêng cho môn này.')}
+  try{await saveSiteConfig();if(!courseKeys.includes(key)){courseKeys.push(key);courseNames[key]=c.name}refreshArticleCourseOptions(key);selectCourse(key);alert('Đã tạo môn học mới. Bạn có thể đăng bài, thông báo và sự kiện riêng cho môn này.')}
   catch(e){data.customCourses=data.customCourses.filter(x=>x.key!==key);alert('Chưa lưu được môn học: '+(e.message||e))}
  }
  async function createPost(){
@@ -3221,37 +3233,67 @@ setInterval(()=>{if(!document.hidden)daoVuPublicBellRefresh(false)},20000);
     if(error)throw error;
     let remoteConfig=null;(rows||[]).forEach(r=>{if(r.id==='site-config-v1'&&r.course==='__site_config__'){try{remoteConfig=JSON.parse(r.html||'{}')}catch(e){}}});
     (remoteConfig?.customCourses||[]).forEach(c=>{if(c?.key&&!courseKeys.includes(c.key)){courseKeys.push(c.key);courseNames[c.key]=c.name}});
+    refreshArticleCourseOptions();
     const keys=[...new Set([...courseKeys,...(remoteConfig?.customCourses||[]).map(c=>c.key)])],cloud={};keys.forEach(k=>cloud[k]=[]);
     (rows||[]).forEach(r=>{if(r.id!=='site-config-v1'&&cloud[r.course])cloud[r.course].push({id:r.id,title:r.title,html:r.html||'',created_at:r.created_at})});
     const editorOpen=!!document.getElementById('editor')?.classList.contains('open');
     if(remoteConfig&&!editorOpen&&!options.keepLocalEdits){data={...data,...remoteConfig,courseArticles:cloud};
      applyDaoVuProgramImagesV1();try{localStorage.setItem('daovuDemoInfo',JSON.stringify(data))}catch(e){}}
     else data.courseArticles=cloud;
+    refreshArticleCourseOptions();
     articlesCloudReady=true;render();if(editorOpen)renderArticleAdminList();
    }catch(e){console.warn('Chưa tải được dữ liệu website từ Supabase:',e.message||e)}
    finally{websiteCloudLoadBusy=false}
   };
  }
+ let dvArticleSavedRange=null;
+ function dvRememberArticleCaret(){
+  const ed=$('articleEditor'),sel=window.getSelection();
+  if(!ed||!sel||!sel.rangeCount)return;
+  const r=sel.getRangeAt(0);if(ed.contains(r.commonAncestorContainer))dvArticleSavedRange=r.cloneRange();
+ }
+ function dvInsertAtArticleCaret(node){
+  const ed=$('articleEditor');if(!ed)return;
+  ed.focus();let range=dvArticleSavedRange;
+  if(!range||!ed.contains(range.commonAncestorContainer)){range=document.createRange();range.selectNodeContents(ed);range.collapse(false)}
+  range.deleteContents();range.insertNode(node);range.setStartAfter(node);range.collapse(true);
+  const sel=window.getSelection();sel.removeAllRanges();sel.addRange(range);dvArticleSavedRange=range.cloneRange();
+ }
+ function dvCompressArticleImage(file){return new Promise((resolve,reject)=>{const r=new FileReader();r.onerror=reject;r.onload=()=>{const im=new Image();im.onerror=reject;im.onload=()=>{const sc=Math.min(1,1200/im.width,900/im.height),cv=document.createElement('canvas');cv.width=Math.max(1,Math.round(im.width*sc));cv.height=Math.max(1,Math.round(im.height*sc));cv.getContext('2d').drawImage(im,0,0,cv.width,cv.height);resolve(cv.toDataURL('image/jpeg',.68))};im.src=r.result};r.readAsDataURL(file)})}
+ function bindInlineArticleEditor(){
+  const ed=$('articleEditor'),btn=$('dvInsertArticleImage'),picker=$('articleInlineImages');if(!ed||ed.dataset.bound)return;ed.dataset.bound='1';
+  ['keyup','mouseup','input','touchend'].forEach(ev=>ed.addEventListener(ev,dvRememberArticleCaret));
+  btn?.addEventListener('mousedown',dvRememberArticleCaret);
+  btn?.addEventListener('click',()=>{dvRememberArticleCaret();picker?.click()});
+  picker?.addEventListener('change',async()=>{
+   const files=[...(picker.files||[])].slice(0,3);picker.value='';if(!files.length)return;
+   try{for(const file of files){const src=await dvCompressArticleImage(file),img=document.createElement('img');img.src=src;img.alt='Hình minh họa';img.style.cssText='display:block;width:100%;max-width:900px;height:auto;margin:14px auto;border-radius:10px';dvInsertAtArticleCaret(img);const spacer=document.createElement('p');spacer.innerHTML='<br>';dvInsertAtArticleCaret(spacer)} }
+   catch(e){alert('Không thể xử lý hình ảnh: '+(e.message||e))}
+  });
+ }
  async function publishOverride(){
+  bindInlineArticleEditor();
   addCourseArticle=async function(){
-   const ckey=$('articleCourse')?.value||active,title=$('articleTitle')?.value.trim()||'',body=$('articleBody')?.value.trim()||'',kind=$('articleKind')?.value||'article';
-   const files=[...($('articleImages')?.files||[])].slice(0,3);
-   if(!title||!body){alert('Vui lòng nhập tiêu đề và nội dung.');return}
+   const ckey=$('articleCourse')?.value||active,title=$('articleTitle')?.value.trim()||'',kind=$('articleKind')?.value||'article',ed=$('articleEditor');
+   if(ed)$('articleBody').value=ed.innerHTML;
+   const body=$('articleBody')?.value.trim()||'',plain=ed?(ed.innerText||'').trim():body.replace(/<[^>]*>/g,'').trim();
+   if(!title||!plain){alert('Vui lòng nhập tiêu đề và nội dung bài viết.');return}
    if(!await requireArticleAdmin())return;
-   const compress=file=>new Promise((resolve,reject)=>{const r=new FileReader();r.onerror=reject;r.onload=()=>{const im=new Image();im.onerror=reject;im.onload=()=>{const sc=Math.min(1,1200/im.width,900/im.height),cv=document.createElement('canvas');cv.width=Math.round(im.width*sc);cv.height=Math.round(im.height*sc);cv.getContext('2d').drawImage(im,0,0,cv.width,cv.height);resolve(cv.toDataURL('image/jpeg',.65))};im.src=r.result};r.readAsDataURL(file)});
    try{
-    const imgs=await Promise.all(files.map(compress)),kindLabel=kind==='notice'?'THÔNG BÁO':kind==='event'?'SỰ KIỆN':'BÀI VIẾT';
-    const html=`<div data-dv-kind="${kind}">${articleHtml(body)}${imgs.map(src=>`<img src="${src}" alt="${kindLabel}" style="width:100%;max-width:1000px;height:auto;display:block;margin:12px auto;border-radius:10px">`).join('')}</div>`;
+    const kindLabel=kind==='notice'?'THÔNG BÁO':kind==='event'?'SỰ KIỆN':'BÀI VIẾT';
+    const html=`<div data-dv-kind="${kind}">${body}</div>`;
     const id='post-'+(crypto.randomUUID?crypto.randomUUID():Date.now()),sortOrder=(data.courseArticles?.[ckey]||[]).length;
     const {error}=await supabaseClient.from(ARTICLE_TABLE).insert({id,course:ckey,title,html,sort_order:sortOrder});if(error)throw error;
     data.courseArticles=data.courseArticles||{};data.courseArticles[ckey]=data.courseArticles[ckey]||[];data.courseArticles[ckey].push({id,title,html,created_at:new Date().toISOString()});
-    await persistCourseArticles();renderArticleAdminList();$('articleTitle').value='';$('articleBody').value='';if($('articleImages'))$('articleImages').value='';
+    await persistCourseArticles();renderArticleAdminList();$('articleTitle').value='';$('articleBody').value='';if(ed)ed.innerHTML='';dvArticleSavedRange=null;
     if($('editor'))$('editor').classList.remove('open');renderPortal();alert('Đã đăng nội dung lên website.');
    }catch(e){alert('Chưa đăng được nội dung: '+(e.message||e))}
   };
  }
+
  function init(){
   (data.customCourses||[]).forEach(c=>{if(c?.key&&!courseKeys.includes(c.key)){courseKeys.push(c.key);courseNames[c.key]=c.name}});
+  refreshArticleCourseOptions();
   bindHeader();bindPortalRender();publishOverride();
   if(location.hash.startsWith('#mon-')){const k=decodeURIComponent(location.hash.slice(5));if(allCourses().some(c=>c.key===k))selectCourse(k);else renderHome()}else renderHome();
   document.querySelector('.btn.admin')?.addEventListener('click',()=>setTimeout(()=>{document.body.classList.toggle('dv-admin-active',!!articleSession);},150));
